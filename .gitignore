@@ -1,0 +1,24 @@
+忽略环境变量文件 (里面有 API Key，绝对不能上传！)
+
+.env
+
+忽略 Python 编译产生的缓存文件夹 (修正了写法)
+
+pycache/
+*.py[cod]
+
+忽略所有 PDF 文件 (太大了，这是数据源，不是代码)
+
+*.pdf
+
+忽略 FAISS 向量索引文件夹 (这是生成的二进制数据，体积大且可再生)
+
+faiss_index/
+
+忽略中间生成的 JSON 数据
+
+deepseek_triplets.json
+
+忽略 PyCharm 的工程配置文件夹
+
+.idea/
