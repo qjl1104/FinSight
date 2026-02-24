@@ -1,128 +1,105 @@
-🦅 FinSight: Financial GraphRAG & Agentic Reasoning System
+Markdown
+# 🦅 FinSight: Enterprise GraphRAG & Agentic Reasoning System
 
-FinSight 是一个面向复杂金融文档（如招股书、授信合同）的下一代智能审查系统。
+FinSight 是一个面向复杂金融文档（如招股书、授信合同、审计报告）的下一代智能审查与问答系统。
 
-不同于传统的 RAG（检索增强生成），FinSight 融合了 GraphRAG（知识图谱增强）、Hybrid Search（混合检索） 以及 System 2 自反思智能体，能够同时回答微观的“细节条款”问题和宏观的“业务全景”问题。
+不同于传统仅依赖向量相似度的 RAG，FinSight 深度融合了 **GraphRAG（知识图谱增强）**、**Hybrid Search（多路混合检索）** 以及 **Self-Reflective Agent（自反思智能体）**，能够完美兼顾微观的“细节条款”查询与宏观的“业务全景”理解，实现零幻觉的金融级合规审查。
 
-🚀 核心特性 (Key Features)
+## 🚀 核心特性 (Key Features)
 
-双层记忆索引: 结合向量数据库 (FAISS) 与图数据库 (Neo4j)，兼顾语义搜索与结构化推理。
+* **双层记忆索引 (Dual Memory Index)**: 底层结合 FAISS 向量数据库与 Neo4j 图数据库，实现非结构化语义与结构化实体关系的统一存储。
+* **GraphRAG 宏观感知**: 基于 DeepSeek-V3 构建高精度知识图谱，并运用 Neo4j GDS 的 Leiden 算法进行社区聚类，自动生成宏观业务摘要 (Community Summaries)。
+* **混合检索与深度重排序 (Hybrid Search & Reranking)**: 采用“向量 (BGE-Small) + 图谱实体 + 社区摘要”的三路召回架构，并引入 BGE-Reranker-Base 交叉编码器 (Cross-Encoder) 进行精准打分去噪。
+* **自反思智能体 (Self-Reflective Agent)**: 基于 LangChain 构筑原生的“检索 -> 裁判评分 -> 查询重写” System 2 慢思考闭环，有效解决长程复杂逻辑问题的回答遗漏。
+* **工业级落地特性**: 
+  * **增量更新 (Incremental Update)**: 基于锚点探测 (Anchor Detection) 的图谱局部刷新。
+  * **数据治理 (Entity Resolution)**: 基于 LLM 的同义实体自动对齐。
+  * **知识蒸馏 (Knowledge Distillation)**: 包含从超大参数模型 (Teacher) 提取 CoT 数据微调小模型 (Student) 的完整实验管线。
 
-GraphRAG 架构: 使用 Leiden 算法进行社区聚类，并生成宏观摘要 (Community Summaries)。
+## 🛠️ 安装指南 (Installation)
 
-混合检索与重排序: Vector + Graph + Keyword 三路召回，并通过 BGE-Reranker 进行精准排序。
+**1. 环境准备**
+确保已安装 Python 3.10+ 和 Neo4j Desktop (或使用 Docker 部署 Neo4j)。
 
-智能体自反思 (Agentic Loop): 实现“检索-评估-重写”的 System 2 慢思考工作流，有效拒绝幻觉。
-
-企业级特性: 支持增量更新 (Incremental Update) 与实体对齐 (Entity Resolution)。
-
-🛠️ 安装指南 (Installation)
-
-1. 环境准备
-
-确保已安装 Python 3.10+ 和 Neo4j Desktop (或 Docker 版)。
-
+```bash
 git clone [https://github.com/your-username/FinSight.git](https://github.com/your-username/FinSight.git)
 cd FinSight
 pip install -r requirements.txt
-
-
 2. 配置环境变量
+复制项目根目录下的 .env.example 为 .env (注意已被 .gitignore 忽略，需手动创建)，并填入配置信息：
 
-复制 .env.example 为 .env，并填入你的 API Key：
-
-# Neo4j 配置
+Ini, TOML
+# Neo4j 数据库配置
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USER=neo4j
-NEO4J_PASSWORD=your_password
+NEO4J_PASSWORD=your_password_here
 
-# 模型 API 配置 (DeepSeek)
-DEEPSEEK_API_KEY=sk-xxxxxxxx
-OPENAI_API_BASE=[https://api.deepseek.com](https://api.deepseek.com)
-
-
+# LLM API 配置 (本项目基于 DeepSeek 构建)
+DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxx
 🏃‍♂️ 快速开始 (Quick Start)
+本项目采用模块化设计，完美拆分了数据治理流水线与应用推理层。
 
-本项目分为 数据处理流水线 和 应用运行 两部分。
+阶段一：构建索引流水线 (Indexing Pipeline)
+按顺序运行以下脚本，完成从原始 PDF 到双层检索索引的构建：
 
-阶段一：构建索引 (Indexing Pipeline)
+python 1_chunking.py —— 文档解析与 Token 级切分。
 
-请按顺序运行以下脚本，完成从 PDF 到知识图谱的构建：
+python 2_extract_triplets.py —— DeepSeek 驱动的三元组 (实体/关系) 抽取。
 
-切分文档: 将 PDF 切分为文本块。
+python 3_import_graph.py —— 将 JSON 三元组写入 Neo4j。
 
-python 1_chunking.py
+python 4_community_detection.py —— 运行 Leiden 算法进行社区划分。
 
+python 5_generate_summaries.py —— 为子图社区生成自然语言摘要。
 
-抽取三元组: 利用 LLM 抽取实体关系 (Entities & Relationships)。
+python 6_build_vector_index.py —— 构建 FAISS 本地向量库 (BGE-Small)。
 
-python 2_extract_triplets.py
+阶段二：应用启动 (Run Application)
+启动基于 Streamlit 构建的可视化审查面板：
 
+Bash
+streamlit run app.py
+阶段三：核心算法与高级特性验证 (Advanced Capabilities)
+独立运行以下脚本，深入体验 FinSight 的底层算法优势：
 
-构建图谱: 将数据导入 Neo4j。
+实体对齐: python 9_entity_resolution.py (清洗并合并图谱中的同义实体)。
 
-python 3_import_graph.py
+自动化评测: python 10_evaluate.py (运行 FinBench 测试集，验证召回率提升)。
 
+Reranker 去噪: python 11_rerank.py (观察 Cross-Encoder 如何精准过滤无关文档)。
 
-社区检测: 运行 Leiden 算法发现子图社区。
+增量入库: python 12_incremental_update.py (模拟新知识入库时的锚点挂载与局部摘要刷新)。
 
-python 4_community_detection.py
+自反思流: python 13_agent_feedback_loop.py (体验 Agent 发现证据不足时自动 Rewrite Query 的过程)。
 
+模型蒸馏: python 14_distillation_pipeline.py (对比 Zero-Shot 与 Teacher-Student 蒸馏后的抽取表现)。
 
-生成摘要: 为每个社区生成宏观摘要。
-
-python 5_generate_summaries.py
-
-
-构建向量索引: 生成 FAISS 向量库。
-
-python 6_build_vector_index.py
-
-
-阶段二：数据治理 (Data Governance)
-
-实体对齐: 合并同义实体 (如 Goldman <=> Goldman Sachs)。
-
-python 9_entity_resolution.py
-
-
-阶段三：启动应用 (Run Application)
-
-启动基于 Streamlit 的可视化界面，体验 GraphRAG 混合检索：
-
-streamlit run app_v2.py
-
-
-🧪 高级功能验证
-
-自动化评测 (FinBench): 运行 python 10_evaluate.py 查看系统评分。
-
-重排序演示: 运行 python 11_rerank.py 查看 BGE-Reranker 的去噪效果。
-
-增量更新: 运行 python 12_incremental_update.py 模拟新文档入库的局部刷新。
-
-智能体循环: 运行 python 13_agent_feedback_loop.py 体验 System 2 自反思逻辑。
-
-数据蒸馏: 运行 python 14_distillation_pipeline.py 查看 Teacher-Student 数据合成过程。
-
-📄 技术架构
-
+📄 技术架构图 (Architecture)
+代码段
 graph TD
-    A[PDF 文档] --> B(文本切片)
-    B --> C{处理分支}
-    C -->|分支 A| D[FAISS 向量库]
-    C -->|分支 B| E[DeepSeek 抽取]
-    E --> F[Neo4j 知识图谱]
-    F --> G[Leiden 社区聚类]
-    G --> H[社区摘要生成]
+    A[PDF 招股书/合同] -->|PyPDF & TikToken| B(文本切片 Chunks)
     
-    User[用户提问] --> I[混合检索 Agent]
-    I --> D
-    I --> H
-    I --> J[BGE-Reranker 重排序]
-    J --> K[DeepSeek 推理回答]
+    %% 索引构建层
+    subgraph Indexing Pipeline
+        B -->|Embedding| C[FAISS 向量库]
+        B -->|LLM Extraction| D[实体与关系提取]
+        D -->|Cypher| E[Neo4j 知识图谱]
+        E -->|Leiden Algorithm| F[社区聚类检测]
+        F -->|LLM Summarization| G[社区宏观摘要]
+    end
 
-
+    %% 推理层
+    subgraph Agentic Reasoning Workflow
+        User[用户提问] --> H[Hybrid Search 混合检索]
+        H -->|Vector Search| C
+        H -->|Graph Traversal| E
+        H -->|Macro Context| G
+        
+        C & E & G --> I[BGE-Reranker 交叉编码打分]
+        I --> J{裁判模型评估 Grade}
+        J -->|Evidence Insufficient| K[Query Rewrite 检索词重写]
+        K --> H
+        J -->|Evidence Sufficient| L[DeepSeek 生成最终回答]
+    end
 📜 License
-
 MIT License
